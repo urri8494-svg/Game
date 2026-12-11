@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON ARCADE // Онлайн та Міні-ігри</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #090a0f;
+            --bg-card: #121521;
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff007f;
+            --neon-purple: #9d00ff;
+            --neon-green: #00ff88;
+            --text-main: #e2e8f0;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(157, 0, 255, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(0, 243, 255, 0.08), transparent 25%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1050px;
+            padding: 25px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .sound-toggle {
+            background: var(--bg-card);
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .sound-toggle:hover {
+            background: var(--neon-cyan);
+            color: var(--bg-dark);
+        }
+
+        main {
+            width: 100%;
+            max-width: 1050px;
+            padding: 30px 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            width: 100%;
+        }
+
+        .game-card {
+            background: var(--bg-card);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.3s, border-color 0.3s;
+        }
+
+        .game-card.online-card {
+            border-color: rgba(0, 255, 136, 0.4);
+            background: linear-gradient(180deg, #121521 0%, #0d1f1a 100%);
+        }
+
+        .game-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--neon-cyan);
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--neon-green);
+            color: #000;
+            font-size: 0.7rem;
+            font-weight: 900;
+            padding: 3px 8px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            width: fit-content;
+        }
+
+        .game-icon { font-size: 2.6rem; margin-bottom: 12px; }
+        .game-title { font-size: 1.3rem; margin-bottom: 8px; color: #fff; }
+        .game-desc { color: var(--text-muted); font-size: 0.9rem; line-height: 1.4; margin-bottom: 18px; }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding-top: 14px;
+        }
+
+        .high-score { font-size: 0.85rem; color: var(--neon-green); font-weight: bold; }
+
+        .play-btn {
+            background: linear-gradient(45deg, var(--neon-purple), var(--neon-pink));
+            border: none;
+            color: white;
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .play-btn.green {
+            background: linear-gradient(45deg, #00b09b, var(--neon-green));
+            color: #05140e;
+        }
+
+        /* Ігрова зона */
+        #game-arena {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        .arena-header {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: var(--bg-card);
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .back-btn {
+            background: transparent;
+            border: 1px solid var(--text-muted);
+            color: var(--text-main);
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .score-board { font-size: 1.2rem; font-weight: bold; color: var(--neon-cyan); }
+
+        canvas {
+            background: #06070a;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.2);
+            max-width: 100%;
+            touch-action: none;
+        }
+
+        /* Лобі для мережевої гри */
+        #online-lobby {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--bg-card);
+            padding: 25px;
+            border-radius: 14px;
+            border: 1px solid var(--neon-green);
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .room-box {
+            background: #090a0f;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px dashed var(--neon-cyan);
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: var(--neon-cyan);
+            letter-spacing: 2px;
+            cursor: pointer;
+        }
+
+        .lobby-input {
+            background: #090a0f;
+            border: 1px solid var(--text-muted);
+            color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1rem;
+            width: 100%;
+        }
+
+        /* Memory Matrix */
+        #memory-board {
+            display: none;
+            grid-template-columns: repeat(3, 95px);
+            grid-template-rows: repeat(3, 95px);
+            gap: 12px;
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: 16px;
+            border: 2px solid var(--neon-purple);
+        }
+
+        .mem-tile {
+            background: #1e2336;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .mem-tile.active { background: var(--neon-cyan); box-shadow: 0 0 20px var(--neon-cyan); }
+        .mem-tile.error { background: var(--neon-pink); }
+
+        .controls-hint { margin-top: 15px; color: var(--text-muted); font-size: 0.9rem; text-align: center; }
+
+        .mobile-controls {
+            display: none;
+            grid-template-columns: repeat(3, 60px);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .m-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            height: 55px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+        }
+        @media (max-width: 600px) {
+            .mobile-controls.show-mobile { display: grid; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">NEON ARCADE</div>
+        <button class="sound-toggle" id="soundBtn" onclick="toggleSound()">🔊 Звук: УВІМК</button>
+    </header>
+
+    <main>
+        <!-- Меню вибору ігор -->
+        <div class="games-grid" id="menu-view">
+            <!-- Мережева гра -->
+            <div class="game-card online-card">
+                <div>
+                    <span class="badge">MULTIPLAYER 1v1</span>
+                    <div class="game-icon">⚔️</div>
+                    <h2 class="game-title">Cyber Pong Online</h2>
+                    <p class="game-desc">Грай проти друга по мережі! Створи кімнату та скинь код, або підключися до вже створеної.</p>
+                </div>
+                <div class="card-footer">
+                    <span class="high-score">P2P Мережа</span>
+                    <button class="play-btn green" onclick="startGame('pong')">Грати 1v1</button>
+                </div>
+            </div>
+
+            <div class="game-card">
+                <div>
+                    <div class="game-icon">🐍</div>
+                    <h2 class="game-title">Cyber Snake</h2>
+                    <p class="game-desc">Збирай енергетичні сфери, збільшуй довжину та не врізайся у стіни чи власний хвіст.</p>
+                </div>
+                <div class="card-footer">
+                    <span class="high-score" id="hs-snake">Рекорд: 0</span>
+                    <button class="play-btn" onclick="startGame('snake')">Грати</button>
+                </div>
+            </div>
+
+            <div class="game-card">
+                <div>
+                    <div class="game-icon">🧱</div>
+                    <h2 class="game-title">Neon Breakout</h2>
+                    <p class="game-desc">Класичний арканоїд. Відбивай плазмову кулю платформою та знищуй усі неонові блоки.</p>
+                </div>
+                <div class="card-footer">
+                    <span class="high-score" id="hs-breakout">Рекорд: 0</span>
+                    <button class="play-btn" onclick="startGame('breakout')">Грати</button>
+                </div>
+            </div>
+
+            <div class="game-card">
+                <div>
+                    <div class="game-icon">🧠</div>
+                    <h2 class="game-title">Memory Matrix</h2>
+                    <p class="game-desc">Запам'ятовуй послідовність спалахів матриці та повторюй її. З кожним рівнем швидше!</p>
+                </div>
+                <div class="card-footer">
+                    <span class="high-score" id="hs-memory">Рекорд: 0</span>
+                    <button class="play-btn" onclick="startGame('memory')">Грати</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Арена для гри -->
+        <div id="game-arena">
+            <div class="arena-header">
+                <button class="back-btn" onclick="returnToMenu()">← Меню</button>
+                <div id="current-game-title" style="font-weight: bold;">Гра</div>
+                <div class="score-board" id="score-container">Рахунок: <span id="score">0</span></div>
+            </div>
+
+            <!-- Лобі мультиплеєру -->
+            <div id="online-lobby">
+                <div style="font-size: 0.9rem; color: var(--text-muted);">Твій код кімнати (натисни, щоб скопіювати):</div>
+                <div class="room-box" id="my-peer-id" onclick="copyRoomId()">Підключення...</div>
+                <div id="lobby-status" style="color: var(--neon-green); font-size: 0.85rem;">Реєстрація на сервері...</div>
+                
+                <hr style="border-color: rgba(255,255,255,0.1); margin: 5px 0;">
+                
+                <div style="font-size: 0.9rem; color: var(--text-muted);">Або введи код кімнати друга:</div>
+                <input type="text" id="join-id-input" class="lobby-input" placeholder="Наприклад: arcade-48210">
+                <button class="play-btn green" onclick="joinRoom()">Підключитися до гри</button>
+            </div>
+
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+            <div id="memory-board">
+                <div class="mem-tile" data-id="0"></div>
+                <div class="mem-tile" data-id="1"></div>
+                <div class="mem-tile" data-id="2"></div>
+                <div class="mem-tile" data-id="3"></div>
+                <div class="mem-tile" data-id="4"></div>
+                <div class="mem-tile" data-id="5"></div>
+                <div class="mem-tile" data-id="6"></div>
+                <div class="mem-tile" data-id="7"></div>
+                <div class="mem-tile" data-id="8"></div>
+            </div>
+
+            <div class="controls-hint" id="controls-hint"></div>
+
+            <div class="mobile-controls" id="snake-mobile">
+                <div></div>
+                <button class="m-btn" onclick="setSnakeDir(0, -1)">▲</button>
+                <div></div>
+                <button class="m-btn" onclick="setSnakeDir(-1, 0)">◀</button>
+                <button class="m-btn" onclick="setSnakeDir(0, 1)">▼</button>
+                <button class="m-btn" onclick="setSnakeDir(1, 0)">▶</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- ЗВУК ---
+        let soundEnabled = true;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTone(freq, type = 'sine', duration = 0.1) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundBtn').innerText = soundEnabled ? '🔊 Звук: УВІМК' : '🔇 Звук: ВИМК';
+        }
+
+        // --- СТАН ---
+        let activeGame = null;
+        let gameLoop = null;
+        let score = 0;
+
+        const scores = {
+            snake: localStorage.getItem('neon_hs_snake') || 0,
+            breakout: localStorage.getItem('neon_hs_breakout') || 0,
+            memory: localStorage.getItem('neon_hs_memory') || 0
+        };
+
+        function updateHighScoresUI() {
+            document.getElementById('hs-snake').innerText = `Рекорд: ${scores.snake}`;
+            document.getElementById('hs-breakout').innerText = `Рекорд: ${scores.breakout}`;
+            document.getElementById('hs-memory').innerText = `Рекорд: ${scores.memory}`;
+        }
+        updateHighScoresUI();
+
+        function saveScore(game, newScore) {
+            if (newScore > scores[game]) {
+                scores[game] = newScore;
+                localStorage.setItem(`neon_hs_${game}`, newScore);
+                updateHighScoresUI();
+            }
+        }
+
+        function updateScore(val) {
+            score = val;
+            document.getElementById('score').innerText = score;
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function startGame(gameName) {
+            activeGame = gameName;
+            updateScore(0);
+            document.getElementById('menu-view').style.display = 'none';
+            document.getElementById('game-arena').style.display = 'flex';
+            canvas.style.display = 'none';
+            document.getElementById('memory-board').style.display = 'none';
+            document.getElementById('online-lobby').style.display = 'none';
+            document.getElementById('snake-mobile').classList.remove('show-mobile');
+            document.getElementById('score-container').innerHTML = `Рахунок: <span id="score">0</span>`;
+
+            if (gameName === 'pong') {
+                document.getElementById('current-game-title').innerText = '⚔️ Cyber Pong 1v1';
+                document.getElementById('online-lobby').style.display = 'flex';
+                document.getElementById('controls-hint').innerText = 'Керування: Рухайте мишкою або пальцем по екрану вліво/вправо';
+                initPeerNetwork();
+            } else if (gameName === 'snake') {
+                document.getElementById('current-game-title').innerText = '🐍 Cyber Snake';
+                document.getElementById('controls-hint').innerText = 'Керування: Стрілки або WASD';
+                canvas.style.display = 'block';
+                document.getElementById('snake-mobile').classList.add('show-mobile');
+                initSnake();
+            } else if (gameName === 'breakout') {
+                document.getElementById('current-game-title').innerText = '🧱 Neon Breakout';
+                document.getElementById('controls-hint').innerText = 'Керування: Мишка або стрілки Вліво/Вправо';
+                canvas.style.display = 'block';
+                initBreakout();
+            } else if (gameName === 'memory') {
+                document.getElementById('current-game-title').innerText = '🧠 Memory Matrix';
+                document.getElementById('controls-hint').innerText = 'Повторюйте послідовність спалахів';
+                document.getElementById('memory-board').style.display = 'grid';
+                initMemory();
+            }
+        }
+
+        function returnToMenu() {
+            clearInterval(gameLoop);
+            cancelAnimationFrame(gameLoop);
+            if (peer) { peer.destroy(); peer = null; }
+            conn = null;
+            activeGame = null;
+            document.getElementById('game-arena').style.display = 'none';
+            document.getElementById('menu-view').style.display = 'grid';
+        }
+
+        // ==========================================
+        // МЕРЕЖЕВИЙ PONG (WebRTC через PeerJS - ВИПРАВЛЕНО)
+        // ==========================================
+        let peer = null, conn = null, isHost = false;
+        let pongState = {
+            ballX: 200, ballY: 200, vx: 3.5, vy: 3.5,
+            hostX: 160, guestX: 160,
+            hostScore: 0, guestScore: 0
+        };
+
+        const peerConfig = {
+            debug: 2,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        };
+
+        function initPeerNetwork() {
+            const statusEl = document.getElementById('lobby-status');
+            const idEl = document.getElementById('my-peer-id');
+            
+            idEl.innerText = 'Підключення...';
+            statusEl.style.color = 'var(--neon-cyan)';
+            statusEl.innerText = 'Реєстрація на сервері...';
+
+            const shortId = 'arcade-' + Math.floor(10000 + Math.random() * 90000);
+            peer = new Peer(shortId, peerConfig);
+
+            peer.on('open', (id) => {
+                idEl.innerText = id;
+                statusEl.style.color = 'var(--neon-green)';
+                statusEl.innerText = 'Готово! Очікування підключення друга...';
+            });
+
+            peer.on('error', (err) => {
+                statusEl.style.color = 'var(--neon-pink)';
+                if (err.type === 'peer-unavailable') {
+                    statusEl.innerText = 'Помилка: Кімнату з таким кодом не знайдено!';
+                } else if (err.type === 'network' || err.type === 'server-error') {
+                    statusEl.innerText = 'Сервер PeerJS тимчасово недоступний. Онови сторінку.';
+                } else {
+                    statusEl.innerText = 'Помилка мережі: ' + err.type;
+                }
+            });
+
+            peer.on('connection', (connection) => {
+                conn = connection;
+                isHost = true;
+                statusEl.innerText = 'Гравець знайдений! Запуск...';
+                setupConnectionHandlers();
+            });
+        }
+
+        function joinRoom() {
+            const statusEl = document.getElementById('lobby-status');
+            const targetId = document.getElementById('join-id-input').value.trim().toLowerCase();
+            
+            if (!targetId) {
+                statusEl.style.color = 'var(--neon-pink)';
+                statusEl.innerText = 'Спочатку введи код кімнати друга!';
+                return;
+            }
+            if (!peer || peer.disconnected) {
+                statusEl.style.color = 'var(--neon-pink)';
+                statusEl.innerText = 'Зачекай, поки згенерується твій код зверху!';
+                return;
+            }
+
+            statusEl.style.color = 'var(--neon-cyan)';
+            statusEl.innerText = 'З\'єднання з кімнатою ' + targetId + '...';
+            
+            conn = peer.connect(targetId, { reliable: false });
+            isHost = false;
+            setupConnectionHandlers();
+        }
+
+        function copyRoomId() {
+            const text = document.getElementById('my-peer-id').innerText;
+            if (text.startsWith('arcade-')) {
+                navigator.clipboard.writeText(text);
+                document.getElementById('lobby-status').innerText = 'Код скопійовано! Надішли його другу.';
+            }
+        }
+
+        function setupConnectionHandlers() {
+            conn.on('open', () => {
+                document.getElementById('online-lobby').style.display = 'none';
+                canvas.style.display = 'block';
+                pongState = { ballX: 200, ballY: 200, vx: 3.5, vy: 3.5, hostX: 160, guestX: 160, hostScore: 0, guestScore: 0 };
+                updatePongScoreUI();
+                cancelAnimationFrame(gameLoop);
+                pongLoop();
+            });
+
+            conn.on('data', (data) => {
+                if (isHost) {
+                    if (data.type === 'move') pongState.guestX = data.x;
+                } else {
+                    if (data.type === 'state') {
+                        const prevHostScore = pongState.hostScore;
+                        const prevGuestScore = pongState.guestScore;
+                        pongState = data.state;
+                        if (prevHostScore !== pongState.hostScore || prevGuestScore !== pongState.guestScore) {
+                            playTone(500, 'sine', 0.15);
+                            updatePongScoreUI();
+                        }
+                    }
+                }
+            });
+
+            conn.on('close', () => {
+                alert('Суперник відключився!');
+                returnToMenu();
+            });
+        }
+
+        function updatePongScoreUI() {
+            document.getElementById('score-container').innerHTML = 
+                `<span style="color:var(--neon-cyan)">Ви: ${isHost ? pongState.hostScore : pongState.guestScore}</span> | 
+                 <span style="color:var(--neon-pink)">Суперник: ${isHost ? pongState.guestScore : pongState.hostScore}</span>`;
+        }
+
+        function pongLoop() {
+            if (activeGame !== 'pong' || !conn) return;
+
+            const padW = 80, padH = 10;
+
+            if (isHost) {
+                pongState.ballX += pongState.vx;
+                pongState.ballY += pongState.vy;
+
+                if (pongState.ballX <= 7 || pongState.ballX >= canvas.width - 7) {
+                    pongState.vx = -pongState.vx;
+                    playTone(250, 'sine', 0.05);
+                }
+
+                if (pongState.ballY >= canvas.height - 22 && pongState.ballY <= canvas.height - 10 &&
+                    pongState.ballX >= pongState.hostX && pongState.ballX <= pongState.hostX + padW) {
+                    pongState.vy = -Math.abs(pongState.vy) * 1.03;
+                    playTone(400, 'triangle', 0.08);
+                }
+
+                if (pongState.ballY <= 22 && pongState.ballY >= 10 &&
+                    pongState.ballX >= pongState.guestX && pongState.ballX <= pongState.guestX + padW) {
+                    pongState.vy = Math.abs(pongState.vy) * 1.03;
+                    playTone(400, 'triangle', 0.08);
+                }
+
+                if (pongState.ballY > canvas.height) {
+                    pongState.guestScore++;
+                    resetPongBall();
+                } else if (pongState.ballY < 0) {
+                    pongState.hostScore++;
+                    resetPongBall();
+                }
+
+                if (conn.open) conn.send({ type: 'state', state: pongState });
+            }
+
+            ctx.fillStyle = '#06070a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height / 2);
+            ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const myX = isHost ? pongState.hostX : pongState.guestX;
+            const enemyX = isHost ? pongState.guestX : pongState.hostX;
+            const renderBallY = isHost ? pongState.ballY : (canvas.height - pongState.ballY);
+
+            ctx.fillStyle = '#ff007f';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#ff007f';
+            ctx.fillRect(enemyX, 10, padW, padH);
+
+            ctx.fillStyle = '#00f3ff';
+            ctx.shadowColor = '#00f3ff';
+            ctx.fillRect(myX, canvas.height - 20, padW, padH);
+
+            ctx.fillStyle = '#00ff88';
+            ctx.shadowColor = '#00ff88';
+            ctx.beginPath();
+            ctx.arc(pongState.ballX, renderBallY, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            gameLoop = requestAnimationFrame(pongLoop);
+        }
+
+        function resetPongBall() {
+            playTone(600, 'sine', 0.2);
+            pongState.ballX = 200;
+            pongState.ballY = 200;
+            pongState.vx = (Math.random() > 0.5 ? 1 : -1) * 3.5;
+            pongState.vy = (Math.random() > 0.5 ? 1 : -1) * 3.5;
+            updatePongScoreUI();
+        }
+
+        function handlePongMove(clientX) {
+            if (activeGame !== 'pong') return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            let x = (clientX - rect.left) * scaleX - 40;
+            x = Math.max(0, Math.min(canvas.width - 80, x));
+
+            if (isHost) {
+                pongState.hostX = x;
+            } else {
+                pongState.guestX = x;
+                if (conn && conn.open) conn.send({ type: 'move', x: x });
+            }
+        }
+
+        canvas.addEventListener('mousemove', e => {
+            if (activeGame === 'pong') handlePongMove(e.clientX);
+            if (activeGame === 'breakout') {
+                const rect = canvas.getBoundingClientRect();
+                const relativeX = e.clientX - rect.left;
+                if (relativeX > 0 && relativeX < canvas.width) paddle.x = relativeX - paddle.width / 2;
+            }
+        });
+
+        canvas.addEventListener('touchmove', e => {
+            if (activeGame === 'pong') {
+                e.preventDefault();
+                handlePongMove(e.touches[0].clientX);
+            }
+        }, { passive: false });
+
+        // ==========================================
+        // ГРА 1: CYBER SNAKE
+        // ==========================================
+        let snake = [], food = {}, dx = 0, dy = 0, nextDx = 0, nextDy = 0;
+        const gridSize = 20;
+
+        function initSnake() {
+            snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+            dx = 1; dy = 0; nextDx = 1; nextDy = 0;
+            spawnFood();
+            clearInterval(gameLoop);
+            gameLoop = setInterval(updateSnake, 110);
+        }
+
+        function spawnFood() {
+            food = {
+                x: Math.floor(Math.random() * (canvas.width / gridSize)),
+                y: Math.floor(Math.random() * (canvas.height / gridSize))
+            };
+        }
+
+        function setSnakeDir(x, y) {
+            if (x !== -dx && y !== -dy) { nextDx = x; nextDy = y; }
+        }
+
+        function updateSnake() {
+            dx = nextDx; dy = nextDy;
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+            if (head.x < 0 || head.x >= canvas.width / gridSize ||
+                head.y < 0 || head.y >= canvas.height / gridSize ||
+                snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+                playTone(150, 'sawtooth', 0.4);
+                saveScore('snake', score);
+                alert(`Гру закінчено! Ваш рахунок: ${score}`);
+                initSnake();
+                updateScore(0);
+                return;
+            }
+
+            snake.unshift(head);
+            if (head.x === food.x && head.y === food.y) {
+                playTone(600, 'sine', 0.1);
+                updateScore(score + 10);
+                spawnFood();
+            } else {
+                snake.pop();
+            }
+
+            ctx.fillStyle = '#06070a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ff007f';
+            ctx.beginPath();
+            ctx.arc(food.x * gridSize + gridSize/2, food.y * gridSize + gridSize/2, gridSize/2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            snake.forEach((seg, index) => {
+                ctx.fillStyle = index === 0 ? '#ffffff' : '#00f3ff';
+                ctx.fillRect(seg.x * gridSize + 1, seg.y * gridSize + 1, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        // ==========================================
+        // ГРА 2: NEON BREAKOUT
+        // ==========================================
+        let ball, paddle, bricks = [], rightPressed = false, leftPressed = false;
+
+        function initBreakout() {
+            ball = { x: canvas.width / 2, y: canvas.height - 30, dx: 3, dy: -3, radius: 7 };
+            paddle = { width: 80, height: 10, x: (canvas.width - 80) / 2 };
+            bricks = [];
+            for (let c = 0; c < 6; c++) {
+                bricks[c] = [];
+                for (let r = 0; r < 4; r++) bricks[c][r] = { x: 0, y: 0, status: 1 };
+            }
+            cancelAnimationFrame(gameLoop);
+            drawBreakout();
+        }
+
+        function drawBreakout() {
+            if (activeGame !== 'breakout') return;
+            ctx.fillStyle = '#06070a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const brickW = 52, brickH = 16, padding = 10, offsetTop = 35, offsetLeft = 18;
+            let activeBricks = 0;
+
+            for (let c = 0; c < 6; c++) {
+                for (let r = 0; r < 4; r++) {
+                    if (bricks[c][r].status === 1) {
+                        activeBricks++;
+                        const bx = (c * (brickW + padding)) + offsetLeft;
+                        const by = (r * (brickH + padding)) + offsetTop;
+                        bricks[c][r].x = bx;
+                        bricks[c][r].y = by;
+
+                        ctx.fillStyle = r % 2 === 0 ? '#9d00ff' : '#00f3ff';
+                        ctx.fillRect(bx, by, brickW, brickH);
+
+                        if (ball.x > bx && ball.x < bx + brickW && ball.y > by && ball.y < by + brickH) {
+                            ball.dy = -ball.dy;
+                            bricks[c][r].status = 0;
+                            playTone(500 + r * 80, 'triangle', 0.1);
+                            updateScore(score + 20);
+                        }
+                    }
+                }
+            }
+
+            if (activeBricks === 0) { initBreakout(); return; }
+
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#00ff88';
+            ctx.fill();
+            ctx.closePath();
+
+            ctx.fillStyle = '#ff007f';
+            ctx.fillRect(paddle.x, canvas.height - paddle.height - 5, paddle.width, paddle.height);
+
+            if (ball.x + ball.dx > canvas.width - ball.radius || ball.x + ball.dx < ball.radius) ball.dx = -ball.dx;
+            if (ball.y + ball.dy < ball.radius) ball.dy = -ball.dy;
+            else if (ball.y + ball.dy > canvas.height - ball.radius - 5) {
+                if (ball.x > paddle.x && ball.x < paddle.x + paddle.width) {
+                    ball.dy = -ball.dy * 1.03;
+                    playTone(300, 'sine', 0.08);
+                } else {
+                    playTone(140, 'sawtooth', 0.4);
+                    saveScore('breakout', score);
+                    alert(`Куля втрачена! Рахунок: ${score}`);
+                    updateScore(0);
+                    initBreakout();
+                    return;
+                }
+            }
+
+            if (rightPressed && paddle.x < canvas.width - paddle.width) paddle.x += 6;
+            else if (leftPressed && paddle.x > 0) paddle.x -= 6;
+
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+            gameLoop = requestAnimationFrame(drawBreakout);
+        }
+
+        // ==========================================
+        // ГРА 3: MEMORY MATRIX
+        // ==========================================
+        let sequence = [], playerStep = 0, isShowingSequence = false;
+        const tiles = document.querySelectorAll('.mem-tile');
+        const notes = [261.6, 293.7, 329.6, 349.2, 392.0, 440.0, 493.9, 523.3, 587.3];
+
+        function initMemory() { sequence = []; nextMemoryRound(); }
+
+        function nextMemoryRound() {
+            playerStep = 0;
+            isShowingSequence = true;
+            sequence.push(Math.floor(Math.random() * 9));
+            let i = 0;
+
+            const interval = setInterval(() => {
+                if (activeGame !== 'memory') { clearInterval(interval); return; }
+                flashTile(sequence[i]);
+                i++;
+                if (i >= sequence.length) {
+                    clearInterval(interval);
+                    setTimeout(() => { isShowingSequence = false; }, 350);
+                }
+            }, 600);
+        }
+
+        function flashTile(id, isError = false) {
+            const tile = tiles[id];
+            tile.classList.add(isError ? 'error' : 'active');
+            playTone(isError ? 120 : notes[id], isError ? 'sawtooth' : 'sine', 0.25);
+            setTimeout(() => tile.classList.remove('active', 'error'), 300);
+        }
+
+        tiles.forEach(tile => {
+            tile.addEventListener('click', () => {
+                if (isShowingSequence || activeGame !== 'memory') return;
+                const id = parseInt(tile.dataset.id);
+
+                if (id === sequence[playerStep]) {
+                    flashTile(id);
+                    playerStep++;
+                    if (playerStep === sequence.length) {
+                        updateScore(score + 15);
+                        setTimeout(nextMemoryRound, 700);
+                    }
+                } else {
+                    flashTile(id, true);
+                    saveScore('memory', score);
+                    setTimeout(() => {
+                        alert(`Помилка! Ваш рахунок: ${score}`);
+                        updateScore(0);
+                        initMemory();
+                    }, 400);
+                }
+            });
+        });
+
+        document.addEventListener('keydown', e => {
+            if (activeGame === 'snake') {
+                if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setSnakeDir(0, -1);
+                if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setSnakeDir(0, 1);
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setSnakeDir(-1, 0);
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setSnakeDir(1, 0);
+            } else if (activeGame === 'breakout') {
+                if (e.key === 'ArrowRight') rightPressed = true;
+                if (e.key === 'ArrowLeft') leftPressed = true;
+            }
+        });
+
+        document.addEventListener('keyup', e => {
+            if (e.key === 'ArrowRight') rightPressed = false;
+            if (e.key === 'ArrowLeft') leftPressed = false;
+        });
+    </script>
+</body>
+</html>
